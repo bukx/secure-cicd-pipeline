@@ -15,23 +15,7 @@ Security-hardened CI/CD pipeline implementing **shift-left security** with SAST,
 
 ## 🏗 Pipeline Architecture
 
-```
-  ┌─────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌────────┐
-  │  Code   │───▶│  SAST    │───▶│Container │───▶│  DAST    │───▶│ Deploy │
-  │  Push   │    │ Semgrep  │    │  Trivy   │    │OWASP ZAP │    │        │
-  └─────────┘    └──────────┘    └──────────┘    └──────────┘    └────┬───┘
-                                                                      │
-  ┌─────────────────────────────────────────────────────────────┐    │
-  │                    Security Gates                           │    │
-  │  ✓ No critical SAST findings    ✓ No HIGH/CRIT CVEs       │◀───┘
-  │  ✓ No leaked secrets            ✓ CIS Level 1 compliant   │
-  └─────────────────────────────────────────────────────────────┘
-       │                                    │
-  ┌────▼──────┐                       ┌─────▼─────┐
-  │  Vault    │                       │  Ansible  │
-  │ (Secrets) │                       │   (CIS)   │
-  └───────────┘                       └───────────┘
-```
+![Architecture Diagram](docs/architecture.png)
 
 ## 🔧 Security Tools
 
