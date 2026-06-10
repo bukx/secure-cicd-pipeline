@@ -1,69 +1,61 @@
-# 🔒 Secure CI/CD Pipeline with Compliance Automation
+# Secure CI/CD Pipeline
 
-![Validate](https://github.com/bukx/project-3-secure-cicd-pipeline/actions/workflows/validate.yml/badge.svg)
-
-![GitLab CI](https://img.shields.io/badge/GitLab_CI-FC6D26?style=flat&logo=gitlab&logoColor=white)
-![Vault](https://img.shields.io/badge/Vault-FFEC6E?style=flat&logo=vault&logoColor=black)
-![Trivy](https://img.shields.io/badge/Trivy-1904DA?style=flat&logo=aquasecurity&logoColor=white)
-![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat&logo=ansible&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
-![Terraform](https://img.shields.io/badge/Terraform-7B42BC?style=flat&logo=terraform&logoColor=white)
-
-Security-hardened CI/CD pipeline implementing **shift-left security** with SAST, DAST, container scanning, secret detection, **HashiCorp Vault** integration, and **CIS benchmark compliance** automation.
-
----
-
-## 🏗 Pipeline Architecture
+DevSecOps pipeline focused on shift-left security, runtime secret management, container scanning, DAST, and compliance automation. The repo shows how a delivery workflow can enforce security gates without treating security as a separate afterthought.
 
 ![Architecture Diagram](docs/architecture.png)
 
-## 🔧 Security Tools
+## Why this repo matters
 
-| Stage | Tool | Purpose |
-|-------|------|---------|
-| Secret Detection | **gitleaks** | Prevent credentials from entering the codebase |
-| SAST | **Semgrep** | Static analysis with OWASP Top 10 rules |
-| Container Scan | **Trivy** | Scan images for HIGH/CRITICAL CVEs |
-| DAST | **OWASP ZAP** | Dynamic application security testing |
-| Secrets Management | **HashiCorp Vault** | Runtime secret injection, zero hard-coded creds |
-| Compliance | **Ansible** | CIS Level 1 benchmark hardening automation |
-| Reporting | **Python** | Auto-generated compliance reports per pipeline run |
+This project stands out because it ties secure delivery to real controls: secret detection, SAST, container scanning, DAST, Vault-backed secrets, and host hardening. It reads like a platform security workflow, not just a list of tools.
 
-## 🚀 Quick Start
+## Security stages
+
+| Stage | Tooling |
+|---|---|
+| Secret detection | gitleaks |
+| SAST | Semgrep |
+| Container scanning | Trivy |
+| DAST | OWASP ZAP |
+| Secret delivery | HashiCorp Vault |
+| Compliance hardening | Ansible |
+| Reporting | Python-generated outputs |
+
+## What is included
+
+- GitLab CI pipeline definitions under `.gitlab-ci/`
+- CIS Level 1 hardening automation under `ansible/`
+- scanning policies and configs under `security-tools/`
+- Vault policies under `vault/`
+- documentation and reporting assets under `docs/`
+- GitHub workflow automation under `.github/`
+
+## Quick start
 
 ```bash
-# Run the full pipeline locally with GitLab Runner
+# Run the pipeline locally with GitLab Runner
 gitlab-runner exec docker security-scan
 
-# Or test individual security tools:
+# Or run individual tools
 semgrep scan --config=p/owasp-top-ten app/
 gitleaks detect --source=. --config=security-tools/gitleaks/.gitleaks.toml
 trivy image myapp:latest --severity HIGH,CRITICAL
 ```
 
-## 📈 Key Outcomes
+## Repository layout
 
-| Metric | Result |
-|--------|--------|
-| Security gate pass rate | 100% of deploys pass all gates |
-| Hard-coded credentials | Zero — all secrets via Vault |
-| CIS compliance | Level 1 on all managed hosts |
-| Compliance reporting | Auto-generated per pipeline run |
-
-## 📁 Project Structure
-
-```
-├── .gitlab-ci/                     # Pipeline definition
-├── ansible/roles/cis-hardening/    # CIS Level 1 automation
-├── docs/                           # Compliance report generator
-├── security-tools/
-│   ├── gitleaks/                   # Secret detection config
-│   ├── semgrep/                    # Custom SAST rules
-│   ├── trivy/                      # Container scan policy
-│   └── zap/                        # DAST configuration
-└── vault/policies/                 # Vault ACL policies
+```text
+.
+|-- .gitlab-ci/           # GitLab CI pipeline definitions
+|-- ansible/             # CIS hardening automation
+|-- docs/                # compliance reports and supporting docs
+|-- security-tools/      # gitleaks, Semgrep, Trivy, and ZAP config
+|-- vault/               # Vault policies
+`-- .github/             # validation workflows
 ```
 
-## 📜 License
+## What this demonstrates
 
-This project is for portfolio/demonstration purposes.
+- secure software delivery with enforceable gates
+- secret handling without hard-coded credentials
+- layered testing across static, container, and dynamic analysis
+- infrastructure hardening as part of the release path instead of a separate manual step
