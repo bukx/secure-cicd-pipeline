@@ -39,10 +39,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install python-hcl2==8.2.0
       - name: Validate Vault policies
         run: |
-          for f in vault/policies/*.hcl; do
-            echo "Checking $f"
-            terraform fmt -check "$f" || true
-          done
+          python - <<'PY'
+          from pathlib import Path
+
+          import hcl2
+
+          policies = sorted(Path("vault/policies").glob("*.hcl"))
+          if not policies:
+              raise SystemExit("No Vault HCL policies found")
+          for policy in policies:
+              print(f"Checking {policy}", flush=True)
+              with policy.open(encoding="utf-8") as source:
+                  hcl2.load(source)
+          PY
