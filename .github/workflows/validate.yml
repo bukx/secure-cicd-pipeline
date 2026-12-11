@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install yamllint
-      - run: yamllint -d relaxed security-tools/
+      - run: yamllint -d relaxed security-tools/ .gitlab-ci/
 
   ansible-lint:
     name: Ansible Lint
