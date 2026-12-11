@@ -39,8 +39,20 @@ trivy image myapp:latest --severity HIGH,CRITICAL
 ```
 
 The GitLab definition at `.gitlab-ci/pipeline.yml` is a template. Configure the
-GitLab project to use it and supply the application, Dockerfile, staging URL,
-and deployment credentials for the target environment.
+GitLab project to use it, provide the application under `app/` and its
+`docker/Dockerfile`, and use a Docker-in-Docker runner configured to share
+`/certs/client` with the Docker service for TLS.
+
+Builds, static scans, container scans, and reports run without deployment
+credentials. Trivy scans the image artifact produced by the build.
+
+- Set `DAST_TARGET_URL` to run the staging scan. Reports label DAST as skipped
+  when the URL is unset.
+- Set the protected GitLab variable `PUBLISH_IMAGE=true` and enable the GitLab
+  container registry to publish from the default branch after scans pass.
+- Set the protected GitLab variable `DEPLOY_PRODUCTION=true` after configuring
+  the Vault and ECS deployment environment. Production deployment also requires
+  publishing and a successful staging scan.
 
 ## Repository layout
 
