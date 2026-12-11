@@ -32,14 +32,15 @@ This project stands out because it ties secure delivery to real controls: secret
 ## Quick start
 
 ```bash
-# Run the pipeline locally with GitLab Runner
-gitlab-runner exec docker security-scan
-
-# Or run individual tools
-semgrep scan --config=p/owasp-top-ten app/
+# Run individual tools against a checked-out application
+semgrep scan --config=p/owasp-top-ten path/to/app/
 gitleaks detect --source=. --config=security-tools/gitleaks/.gitleaks.toml
 trivy image myapp:latest --severity HIGH,CRITICAL
 ```
+
+The GitLab definition at `.gitlab-ci/pipeline.yml` is a template. Configure the
+GitLab project to use it and supply the application, Dockerfile, staging URL,
+and deployment credentials for the target environment.
 
 ## Repository layout
 

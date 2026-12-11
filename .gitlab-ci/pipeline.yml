@@ -50,7 +50,9 @@ deploy-production:
 
 compliance-report:
   stage: report
+  image: python:3.11-slim
   needs: [sast-semgrep, secrets-scan, container-scan, dast-zap]
+  when: always
   script:
-    - python scripts/generate-compliance-report.py --semgrep semgrep-results.json --gitleaks gitleaks-report.json --trivy trivy-results.json --zap zap-results.json --output compliance-reports/report-${CI_PIPELINE_ID}.html
+    - python docs/generate-compliance-report.py --semgrep semgrep-results.json --gitleaks gitleaks-report.json --trivy trivy-results.json --zap zap-results.json --output compliance-reports/report-${CI_PIPELINE_ID}.html
   artifacts: { paths: [compliance-reports/], expire_in: 90 days }

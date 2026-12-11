@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Generate HTML compliance report from security scan results."""
-import json, argparse
-from datetime import datetime
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
 
 def load_json(path):
-    try:
-        with open(path) as f:
-            return json.load(f)
-    except Exception:
-        return {}
+    with open(path, encoding="utf-8") as report:
+        return json.load(report)
 
 def main():
     p = argparse.ArgumentParser()
@@ -19,23 +18,25 @@ def main():
     p.add_argument("--output", required=True)
     args = p.parse_args()
 
-    semgrep = load_json(args.semgrep)
-    gitleaks = load_json(args.gitleaks)
-    trivy = load_json(args.trivy)
-    zap = load_json(args.zap)
+    try:
+        semgrep_count = len(report_list(load_json(args.semgrep)["results"]))
+        gitleaks = load_json(args.gitleaks)
+        gitleaks_count = 0 if gitleaks is None else len(report_list(gitleaks))
+        trivy_count = sum(
+            len(report_list(result.get("Vulnerabilities", [])))
+            for result in report_list(load_json(args.trivy)["Results"])
+        )
+        zap_count = sum(len(report_list(site["alerts"])) for site in report_list(load_json(args.zap)["site"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        p.exit(1, f"Could not read scan results: {exc}\n")
 
-    semgrep_count = len(semgrep.get("results", []))
-    gitleaks_count = len(gitleaks) if isinstance(gitleaks, list) else 0
-    trivy_count = sum(len(r.get("Vulnerabilities", [])) for r in trivy.get("Results", []))
-    zap_count = len(zap.get("site", [{}])[0].get("alerts", []))
-
-    all_pass = semgrep_count == 0 and gitleaks_count == 0 and trivy_count == 0
+    all_pass = not any((semgrep_count, gitleaks_count, trivy_count, zap_count))
 
     html = f"""<!DOCTYPE html>
 <html><head><title>Compliance Report</title></head>
 <body style="font-family:Arial; max-width:800px; margin:40px auto;">
 <h1>Pipeline Compliance Report</h1>
-<p>Generated: {datetime.utcnow().isoformat()}Z</p>
+<p>Generated: {datetime.now(timezone.utc).isoformat()}</p>
 <h2>Summary: {"PASS ✅" if all_pass else "FINDINGS ⚠️"}</h2>
 <table border="1" cellpadding="8" style="border-collapse:collapse;">
 <tr><th>Tool</th><th>Findings</th><th>Status</th></tr>
@@ -46,9 +47,16 @@ def main():
 </table>
 </body></html>"""
 
-    with open(args.output, "w") as f:
-        f.write(html)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(html, encoding="utf-8")
     print(f"Report written to {args.output}")
+
+def report_list(value):
+    if not isinstance(value, list):
+        raise ValueError("expected an array in scan results")
+    return value
+
 
 if __name__ == "__main__":
     main()
