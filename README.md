@@ -1,5 +1,7 @@
 # Secure CI/CD Pipeline
 
+[![Security Validate](https://github.com/bukx/secure-cicd-pipeline/actions/workflows/validate.yml/badge.svg?branch=main&event=push)](https://github.com/bukx/secure-cicd-pipeline/actions/workflows/validate.yml?query=branch%3Amain+event%3Apush)
+
 DevSecOps pipeline focused on shift-left security, runtime secret management, container scanning, DAST, and compliance automation. The repo shows how a delivery workflow can enforce security gates without treating security as a separate afterthought.
 
 ![Architecture Diagram](docs/architecture.png)
