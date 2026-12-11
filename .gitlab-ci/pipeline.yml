@@ -1,11 +1,25 @@
-stages: [build, security-scan, deploy, harden, report]
+stages: [build, security-scan, publish, deploy, harden, report]
+
+.docker-job:
+  image: docker:24-cli
+  services:
+    - name: docker:24-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
 
 build-app:
+  extends: .docker-job
   stage: build
-  image: docker:24-dind
   script:
-    - docker build -t ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA} -f docker/Dockerfile .
-    - docker push ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}
+    - docker build -t "demo-app:${CI_COMMIT_SHA}" -f docker/Dockerfile .
+    - docker save -o app-image.tar "demo-app:${CI_COMMIT_SHA}"
+  artifacts:
+    paths: [app-image.tar]
+    expire_in: 1 day
 
 sast-semgrep:
   stage: security-scan
@@ -28,31 +42,70 @@ container-scan:
   image: { name: aquasec/trivy:latest, entrypoint: [""] }
   needs: [build-app]
   script:
-    - trivy image --severity HIGH,CRITICAL --exit-code 1 --format json --output trivy-results.json ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}
+    - trivy image --input app-image.tar --severity HIGH,CRITICAL --exit-code 1 --format json --output trivy-results.json
   artifacts: { paths: [trivy-results.json], when: always }
 
 dast-zap:
   stage: security-scan
   image: ghcr.io/zaproxy/zaproxy:stable
+  rules:
+    - if: '$DAST_TARGET_URL'
   script:
-    - zap-baseline.py -t http://staging-app:3000 -c security-tools/zap/zap-rules.conf -J zap-results.json -I
+    - zap-baseline.py -t "$DAST_TARGET_URL" -c security-tools/zap/zap-rules.conf -J zap-results.json -I
   artifacts: { paths: [zap-results.json], when: always }
+
+publish-image:
+  extends: .docker-job
+  stage: publish
+  needs:
+    - build-app
+    - job: sast-semgrep
+      artifacts: false
+    - job: secrets-scan
+      artifacts: false
+    - job: container-scan
+      artifacts: false
+    - job: dast-zap
+      artifacts: false
+      optional: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $PUBLISH_IMAGE == "true"'
+  script:
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+    - docker load -i app-image.tar
+    - docker tag "demo-app:${CI_COMMIT_SHA}" "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
+    - docker push "${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}"
 
 deploy-production:
   stage: deploy
-  needs: [sast-semgrep, secrets-scan, container-scan, dast-zap]
+  needs:
+    - job: publish-image
+      artifacts: false
+    - job: dast-zap
+      artifacts: false
   before_script:
     - export VAULT_TOKEN=$(vault write -field=token auth/jwt/login role="ci-deploy" jwt="${CI_JOB_JWT_V2}")
     - export DB_PASSWORD=$(vault kv get -field=password secret/prod/database)
   script:
     - aws ecs update-service --cluster prod-cluster --service demo-app --force-new-deployment
-  rules: [{ if: '$CI_COMMIT_BRANCH == "main"' }]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_PRODUCTION == "true" && $PUBLISH_IMAGE == "true" && $DAST_TARGET_URL'
 
 compliance-report:
   stage: report
   image: python:3.11-slim
-  needs: [sast-semgrep, secrets-scan, container-scan, dast-zap]
+  needs:
+    - sast-semgrep
+    - secrets-scan
+    - container-scan
+    - job: dast-zap
+      optional: true
   when: always
   script:
-    - python docs/generate-compliance-report.py --semgrep semgrep-results.json --gitleaks gitleaks-report.json --trivy trivy-results.json --zap zap-results.json --output compliance-reports/report-${CI_PIPELINE_ID}.html
+    - |
+      set -- --semgrep semgrep-results.json --gitleaks gitleaks-report.json --trivy trivy-results.json
+      if [ -n "$DAST_TARGET_URL" ]; then
+        set -- "$@" --zap zap-results.json
+      fi
+      python docs/generate-compliance-report.py "$@" --output "compliance-reports/report-${CI_PIPELINE_ID}.html"
   artifacts: { paths: [compliance-reports/], expire_in: 90 days }
